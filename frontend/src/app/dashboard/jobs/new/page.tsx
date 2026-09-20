@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { jobApi } from '@/lib/api';
-import { ArrowLeft, Sparkles, Loader2, Save, Trash2, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, Sparkles, Loader2, Save, Trash2, CheckCircle2, Plus } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 export default function NewJobDashboard() {

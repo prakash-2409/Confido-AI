@@ -1,34 +1,128 @@
 'use client';
 
 import { PageHeader } from '@/components/PageHeader';
-import { ConfidenceScore } from '@/components/ConfidenceScore';
 import { EvidenceBadge } from '@/components/EvidenceBadge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
+import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
-import { recruiterApi } from '@/lib/api';
+import { recruiterApi, Candidate } from '@/lib/api';
 import { useQuery } from '@tanstack/react-query';
 import { LoadingState } from '@/components/LoadingState';
 import { ErrorState } from '@/components/ErrorState';
 import { EmptyState } from '@/components/EmptyState';
-import { GitCompareArrows, Plus, Brain, CheckCircle2 } from 'lucide-react';
+import { GitCompareArrows, CheckCircle2, XCircle, MinusCircle } from 'lucide-react';
 import Link from 'next/link';
+
+const STATUS_BADGE: Record<string, { label: string; className: string; icon: React.FC<{ className?: string }> }> = {
+  VERIFIED:           { label: 'VERIFIED',   className: 'border-evidence-verified text-evidence-verified bg-evidence-verified/10', icon: CheckCircle2 },
+  PARTIALLY_VERIFIED: { label: 'PARTIAL',    className: 'border-evidence-review text-evidence-review bg-evidence-review/10',       icon: MinusCircle },
+  CLAIMED:            { label: 'CLAIMED',    className: 'border-evidence-collected text-evidence-collected bg-evidence-collected/10', icon: MinusCircle },
+  MISSING:            { label: 'MISSING',    className: 'border-evidence-risk text-evidence-risk bg-evidence-risk/10',               icon: XCircle },
+  CONTRADICTED:       { label: 'CONTRADICTED', className: 'border-destructive text-destructive bg-destructive/10',                  icon: XCircle },
+};
+
+function CandidateColumn({ candidate }: { candidate: Candidate }) {
+  const verifiedSkills = (candidate.skills || []).filter(s => s.status === 'VERIFIED');
+  const claimedSkills  = (candidate.skills || []).filter(s => s.status === 'CLAIMED');
+  const missingSkills  = (candidate.skills || []).filter(s => s.status === 'MISSING');
+  const evLevel =
+    verifiedSkills.length / Math.max((candidate.skills || []).length, 1) > 0.5 ? 'verified' :
+    verifiedSkills.length > 0 ? 'collected' :
+    claimedSkills.length > 0 ? 'review' : 'risk';
+
+  return (
+    <div className="flex-1 min-w-[260px]">
+      {/* Header */}
+      <Card className="border-border mb-4">
+        <CardContent className="p-4">
+          <div className="flex items-center gap-3 mb-3">
+            <div className="h-10 w-10 rounded-xl bg-primary/5 border border-primary/10 flex items-center justify-center text-sm font-bold text-primary">
+              {candidate.name.split(' ').map((n: string) => n[0]).join('')}
+            </div>
+            <div>
+              <Link href={`/dashboard/candidates/${candidate._id}`} className="text-sm font-semibold hover:text-primary transition-colors">
+                {candidate.name}
+              </Link>
+              <p className="text-2xs text-muted-foreground">{candidate.role || candidate.email}</p>
+            </div>
+          </div>
+          <EvidenceBadge level={evLevel} />
+          <div className="grid grid-cols-2 gap-2 mt-3">
+            <div className="text-center p-2 rounded bg-muted/30">
+              <p className="text-lg font-bold font-mono">{candidate.evidenceScore}%</p>
+              <p className="text-2xs text-muted-foreground">Match</p>
+            </div>
+            <div className="text-center p-2 rounded bg-muted/30">
+              <p className="text-lg font-bold font-mono">{verifiedSkills.length}/{(candidate.skills || []).length}</p>
+              <p className="text-2xs text-muted-foreground">Verified</p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Skills by status */}
+      {[
+        { label: 'Verified Skills', items: verifiedSkills, status: 'VERIFIED' },
+        { label: 'Claimed (Unverified)', items: claimedSkills, status: 'CLAIMED' },
+        { label: 'Missing', items: missingSkills, status: 'MISSING' },
+      ].map(group => (
+        <Card key={group.label} className="border-border mb-3">
+          <CardHeader className="pb-2 pt-3 px-4">
+            <CardTitle className="text-2xs font-semibold text-muted-foreground uppercase tracking-wider">
+              {group.label} ({group.items.length})
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="pt-0 px-4 pb-3">
+            {group.items.length === 0 ? (
+              <p className="text-2xs text-muted-foreground">None</p>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {group.items.map((skill, i) => {
+                  const badge = STATUS_BADGE[group.status];
+                  return (
+                    <Badge key={i} variant="outline" className={cn('text-2xs', badge.className)}>
+                      {skill.name}
+                    </Badge>
+                  );
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      ))}
+
+      {/* Applications */}
+      {(candidate.applications || []).length > 0 && (
+        <Card className="border-border">
+          <CardHeader className="pb-2 pt-3 px-4">
+            <CardTitle className="text-2xs font-semibold text-muted-foreground uppercase tracking-wider">Applications</CardTitle>
+          </CardHeader>
+          <CardContent className="pt-0 px-4 pb-3 space-y-1.5">
+            {candidate.applications.slice(0, 3).map(app => (
+              <div key={app._id} className="flex items-center justify-between text-xs">
+                <span className="truncate mr-2">{app.jobTitle}</span>
+                <span className="font-mono text-muted-foreground shrink-0">{app.matchScore}%</span>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}
 
 export default function ComparisonPage() {
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['candidates-comparison'],
-    queryFn: () => recruiterApi.getCandidates()
+    queryFn: () => recruiterApi.getCandidates(),
   });
 
-  if (isLoading) {
-    return <LoadingState message="Calculating candidate comparisons..." />;
-  }
+  if (isLoading) return <LoadingState message="Loading candidate profiles for comparison..." />;
 
   if (isError) {
     return (
-      <ErrorState 
-        message={error instanceof Error ? error.message : "Failed to load candidate comparison profiles."} 
+      <ErrorState
+        message={error instanceof Error ? error.message : 'Failed to load candidates.'}
         onRetry={refetch}
       />
     );
@@ -41,142 +135,43 @@ export default function ComparisonPage() {
       <div className="space-y-6">
         <PageHeader
           title="Candidate Comparison"
-          description="Side-by-side intelligence comparison between candidates"
+          description="Side-by-side evidence-backed capability comparison"
           icon={GitCompareArrows}
         />
         <EmptyState
           icon={GitCompareArrows}
           title="Not enough candidates to compare"
-          description="You need at least 2 candidates in your database to view side-by-side comparisons."
-          action={{
-            label: "View Candidates",
-            href: "/dashboard/candidates"
-          }}
+          description="You need at least 2 applicants in your pipeline. Post jobs and wait for students to apply."
+          action={{ label: 'View Candidates', href: '/dashboard/candidates' }}
         />
       </div>
     );
   }
 
+  // Compare first two candidates (future: allow selection)
   const c1 = candidatesList[0];
   const c2 = candidatesList[1];
-
-  const getDimensionScore = (candidate: any, keyword: string): number | null => {
-    const dim = candidate.hiringDimensions?.find((d: any) => d.dimension.toLowerCase().includes(keyword));
-    return dim ? dim.score : null;
-  };
-
-  const c1Tech = getDimensionScore(c1, 'technical');
-  const c2Tech = getDimensionScore(c2, 'technical');
-  const c1Comm = getDimensionScore(c1, 'communication');
-  const c2Comm = getDimensionScore(c2, 'communication');
-  const c1Prob = getDimensionScore(c1, 'problem solving');
-  const c2Prob = getDimensionScore(c2, 'problem solving');
-  const c1Learn = getDimensionScore(c1, 'learning');
-  const c2Learn = getDimensionScore(c2, 'learning');
-  const c1Auth = getDimensionScore(c1, 'authenticity');
-  const c2Auth = getDimensionScore(c2, 'authenticity');
-
-  const c1Risk = c1.riskIndicators.length * 10;
-  const c2Risk = c2.riskIndicators.length * 10;
-
-  const comparison = {
-    candidates: [
-      { name: c1.name, role: c1.role },
-      { name: c2.name, role: c2.role },
-    ],
-    dimensions: [
-      { dimension: 'Technical Depth', scores: [c1Tech, c2Tech], reasoning: [c1.hiringDimensions.find(d => d.dimension.toLowerCase().includes('technical'))?.reasoning || 'Validated backend depth.', c2.hiringDimensions.find(d => d.dimension.toLowerCase().includes('technical'))?.reasoning || 'Strong cloud infrastructure.'] },
-      { dimension: 'Evidence Strength', scores: [c1.evidenceScore, c2.evidenceScore], reasoning: ['Multiple verification channels scanned.', 'All channels verified.'] },
-      { dimension: 'Communication', scores: [c1Comm, c2Comm], reasoning: ['Structured technical discussions.', 'Direct answers, minor narrative gaps.'] },
-      { dimension: 'Problem Solving', scores: [c1Prob, c2Prob], reasoning: ['Strong layout design logic.', 'Good system architecture troubleshooting.'] },
-      { dimension: 'Learning Velocity', scores: [c1Learn, c2Learn], reasoning: ['Steady progress in current stack.', 'Fast adoption of automated pipelines.'] },
-      { dimension: 'Authenticity', scores: [c1Auth, c2Auth], reasoning: ['Profile matches references.', 'Consistency validated across all nodes.'] },
-      { dimension: 'Risk Level', scores: [c1Risk, c2Risk], reasoning: [c1.riskIndicators.map(r => r.risk).join(', ') || 'No risk profiles.', c2.riskIndicators.map(r => r.risk).join(', ') || 'No risk profiles.'] },
-    ],
-    recommendation: `${c2.name} has a stronger overall evidence profile with all sources verified and higher authenticity (${c2.evidenceScore}% evidence score). However, ${c1.name} shows stronger communication and problem-solving skills. For a backend-heavy development role, ${c1.name} is the better fit. For a cloud-native or DevOps automation role, ${c2.name} is clearly stronger.`,
-  };
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Candidate Comparison"
-        description="Side-by-side intelligence comparison between candidates"
+        description="Side-by-side evidence-backed capability comparison (showing top 2 applicants)"
         icon={GitCompareArrows}
-      >
-        <Link href="/dashboard/candidates">
-          <Button variant="outline" size="sm" className="text-xs h-8 gap-1.5">
-            <Plus className="h-3.5 w-3.5" />
-            Add Candidate
-          </Button>
-        </Link>
-      </PageHeader>
+      />
 
-      {/* Comparison table */}
-      <Card className="border-border">
-        <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-border bg-muted/30">
-                  <th className="text-left text-2xs font-semibold text-muted-foreground uppercase tracking-wider px-4 py-3 w-44">Dimension</th>
-                  {comparison.candidates.map((c) => (
-                    <th key={c.name} className="text-center px-4 py-3">
-                      <div className="text-xs font-semibold text-foreground">{c.name}</div>
-                      <div className="text-2xs text-muted-foreground">{c.role}</div>
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {comparison.dimensions.map((dim) => {
-                  const winner = dim.dimension === 'Risk Level'
-                    ? (dim.scores[0] < dim.scores[1] ? 0 : dim.scores[0] > dim.scores[1] ? 1 : -1)
-                    : (dim.scores[0] > dim.scores[1] ? 0 : dim.scores[0] < dim.scores[1] ? 1 : -1);
+      <div className="flex gap-4 items-start overflow-x-auto">
+        <CandidateColumn candidate={c1} />
+        <div className="flex flex-col items-center justify-center py-8 shrink-0">
+          <GitCompareArrows className="h-6 w-6 text-muted-foreground/40" />
+        </div>
+        <CandidateColumn candidate={c2} />
+      </div>
 
-                  return (
-                    <tr key={dim.dimension} className="border-b border-border/50">
-                      <td className="px-4 py-3 text-xs font-semibold text-muted-foreground">{dim.dimension}</td>
-                      {dim.scores.map((score, i) => (
-                        <td key={i} className="px-4 py-3 text-center">
-                          <div className="inline-flex flex-col items-center gap-1">
-                            <div className="flex items-center gap-1.5">
-                              <span className={cn(
-                                "text-sm font-bold font-mono tabular-nums",
-                                winner === i ? 'text-evidence-verified' : 'text-muted-foreground'
-                              )}>
-                                {score}{dim.dimension !== 'Risk Level' ? '%' : ''}
-                              </span>
-                              {winner === i && <CheckCircle2 className="h-3.5 w-3.5 text-evidence-verified" />}
-                            </div>
-                            <span className="text-2xs text-muted-foreground max-w-[200px] leading-relaxed truncate block" title={dim.reasoning[i]}>
-                              {dim.reasoning[i]}
-                            </span>
-                          </div>
-                        </td>
-                      ))}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* AI Recommendation */}
-      <Card className="border-border bg-primary/[0.02]">
-        <CardContent className="p-5">
-          <div className="flex items-start gap-3">
-            <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-              <Brain className="h-4 w-4 text-primary" />
-            </div>
-            <div>
-              <h3 className="text-sm font-semibold mb-1">AI Recommendation</h3>
-              <p className="text-xs text-muted-foreground leading-relaxed">{comparison.recommendation}</p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      <p className="text-2xs text-muted-foreground text-center">
+        All scores are derived from verified evidence, partial verification, or unverified claims — never fabricated.
+        <Link href="/dashboard/candidates" className="ml-1 underline hover:text-foreground">View all candidates →</Link>
+      </p>
     </div>
   );
 }

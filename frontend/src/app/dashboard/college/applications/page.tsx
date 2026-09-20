@@ -71,24 +71,24 @@ export default function CollegeApplicationsPage() {
                     className="hover:bg-zinc-800/50 transition-colors"
                   >
                     <td className="p-4">
-                      <div className="font-medium text-zinc-200">{app.candidate?.name || 'Unknown'}</div>
-                      <div className="text-xs text-zinc-500">{app.candidate?.email}</div>
+                      <div className="font-medium text-zinc-200">{typeof app.candidate === 'object' ? app.candidate?.name : 'Unknown'}</div>
+                      <div className="text-xs text-zinc-500">{typeof app.candidate === 'object' ? app.candidate?.email : ''}</div>
                     </td>
                     <td className="p-4 text-zinc-300">
                       <div className="flex items-center gap-2">
                         <Building2 className="w-4 h-4 text-zinc-500" />
-                        {app.organization?.name || '-'}
+                        {typeof app.organization === 'object' ? (app.organization as any)?.name : '-'}
                       </div>
                     </td>
                     <td className="p-4 text-zinc-300">
                       <div className="flex items-center gap-2">
                         <Briefcase className="w-4 h-4 text-zinc-500" />
-                        {app.job?.title || '-'}
+                        {typeof app.job === 'object' ? (app.job as any)?.title : '-'}
                       </div>
                     </td>
                     <td className="p-4 text-zinc-400">
-                      {app.drive?.name ? (
-                        <span className="bg-zinc-800 px-2 py-1 rounded text-xs">{app.drive.name}</span>
+                      {typeof app.drive === 'object' && (app.drive as any)?.name ? (
+                        <span className="bg-zinc-800 px-2 py-1 rounded text-xs">{(app.drive as any).name}</span>
                       ) : (
                         <span className="text-zinc-600 italic">Direct</span>
                       )}

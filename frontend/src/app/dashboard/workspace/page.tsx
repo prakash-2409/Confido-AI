@@ -60,10 +60,10 @@ export default function WorkspacePage() {
         <EmptyState
           icon={Kanban}
           title="Pipeline is empty"
-          description="No candidates are currently active. Add candidates to see them in the Kanban columns."
+          description="No applications in your pipeline yet. Publish jobs so students can apply."
           action={{
-            label: "Add Candidate",
-            href: "/dashboard/candidates"
+            label: "Post a Job",
+            href: "/dashboard/jobs/new"
           }}
         />
       </div>
@@ -77,14 +77,10 @@ export default function WorkspacePage() {
         description="Pipeline management, shortlists, notes, and hiring decisions"
         icon={Kanban}
       >
-        <Button variant="outline" size="sm" className="text-xs h-8 gap-1.5">
-          <Download className="h-3.5 w-3.5" />
-          Export Report
-        </Button>
-        <Link href="/dashboard/candidates">
+        <Link href="/dashboard/jobs/new">
           <Button size="sm" className="text-xs h-8 gap-1.5">
             <Plus className="h-3.5 w-3.5" />
-            Add Candidate
+            Post Job
           </Button>
         </Link>
       </PageHeader>
@@ -93,20 +89,13 @@ export default function WorkspacePage() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {pipeline.map((column) => (
           <div key={column.title} className="space-y-3">
-            <div className={cn("flex items-center justify-between border-b-2 pb-2", column.color)}>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold">{column.title}</span>
-                <span className="text-2xs text-muted-foreground bg-muted rounded-full px-1.5 py-0.5 font-mono">{column.candidates.length}</span>
-              </div>
-              <Link href="/dashboard/candidates">
-                <Button variant="ghost" size="sm" className="h-5 w-5 p-0">
-                  <Plus className="h-3 w-3 text-muted-foreground" />
-                </Button>
-              </Link>
+            <div className={cn("flex items-center gap-2 border-b-2 pb-2", column.color)}>
+              <span className="text-xs font-semibold">{column.title}</span>
+              <span className="text-2xs text-muted-foreground bg-muted rounded-full px-1.5 py-0.5 font-mono">{column.candidates.length}</span>
             </div>
             <div className="space-y-2">
-              {column.candidates.map((candidate) => (
-                <Link href={`/dashboard/candidates/${candidate.id}`} key={candidate.id} className="block">
+              {column.candidates.map((candidate, idx) => (
+                <Link href={`/dashboard/candidates/${candidate.id}`} key={`${candidate.id}-${idx}`} className="block">
                   <Card className="border-border hover:shadow-md transition-shadow cursor-pointer">
                     <CardContent className="p-3">
                       <div className="flex items-start justify-between mb-2">

@@ -53,7 +53,7 @@ interface DashboardStats {
     totalInterviews: number;
     completedInterviews: number;
     avgAtsScore: number;
-    avgInterviewScore: number;
+    avgInterviewScore: number;    
     newUsersToday: number;
     newUsersThisWeek: number;
     activeUsersToday: number;

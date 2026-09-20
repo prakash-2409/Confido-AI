@@ -46,7 +46,7 @@ export default function JobsDashboard() {
             <h1 className="text-4xl font-extrabold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400">
               Active Roles
             </h1>
-            <p className="text-zinc-400 mt-2 text-lg">Manage your organization's job postings and applications.</p>
+            <p className="text-zinc-400 mt-2 text-lg">Manage your organization&apos;s job postings and applications.</p>
           </div>
           
           <Link href="/dashboard/jobs/new">

@@ -277,8 +277,56 @@ export default function LoginPage() {
               </motion.div>
             </form>
 
+            {/* Quick Demo Credentials for Instant Testing */}
+            <motion.div variants={itemVariants} className="mt-6 pt-4 border-t border-border/60">
+              <p className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground mb-2.5 text-center">
+                Instant Test Credentials
+              </p>
+              <div className="grid grid-cols-3 gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-auto py-2 flex flex-col items-center gap-0.5 text-xs hover:border-primary"
+                  onClick={() => {
+                    setEmail('aprakashraj602@gmail.com');
+                    setPassword('Test@123456');
+                  }}
+                >
+                  <span className="font-semibold text-foreground">Student</span>
+                  <span className="text-3xs text-muted-foreground">Demo</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-auto py-2 flex flex-col items-center gap-0.5 text-xs hover:border-primary"
+                  onClick={() => {
+                    setEmail('recruiter@confido.ai');
+                    setPassword('Test@123456');
+                  }}
+                >
+                  <span className="font-semibold text-foreground">Recruiter</span>
+                  <span className="text-3xs text-muted-foreground">Demo</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-auto py-2 flex flex-col items-center gap-0.5 text-xs hover:border-primary"
+                  onClick={() => {
+                    setEmail('admin@confido.ai');
+                    setPassword('Test@123456');
+                  }}
+                >
+                  <span className="font-semibold text-foreground">Admin</span>
+                  <span className="text-3xs text-muted-foreground">Demo</span>
+                </Button>
+              </div>
+            </motion.div>
+
             {/* Register Link */}
-            <motion.div variants={itemVariants} className="mt-8 text-center">
+            <motion.div variants={itemVariants} className="mt-6 text-center">
               <p className="text-sm text-muted-foreground">
                 Don&apos;t have an account?{' '}
                 <Link 

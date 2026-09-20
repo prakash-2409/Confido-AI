@@ -39,10 +39,10 @@ export default function DashboardLayout({
             <div className="flex items-center gap-2">
               {user?.userType === 'recruiter' && (
                 <div className="hidden sm:flex items-center gap-1.5">
-                  <Link href="/dashboard/candidates">
+                  <Link href="/dashboard/jobs/new">
                     <Button variant="ghost" size="sm" className="h-7 gap-1.5 text-xs text-muted-foreground hover:text-foreground">
                       <UserPlus className="h-3.5 w-3.5" />
-                      Add Candidate
+                      Post Job
                     </Button>
                   </Link>
                 </div>

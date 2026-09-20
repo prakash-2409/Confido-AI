@@ -55,10 +55,9 @@ export default function EvidenceEnginePage() {
     );
   }
 
-  const sources = data?.data?.data?.sources || [];
   const coverage = data?.data?.data?.coverage || [];
 
-  if (sources.length === 0 && coverage.length === 0) {
+  if (coverage.length === 0) {
     return (
       <div className="space-y-6">
         <PageHeader
@@ -82,47 +81,17 @@ export default function EvidenceEnginePage() {
         description="Multi-source evidence collection and verification dashboard"
         icon={ShieldCheck}
       >
-        <Button variant="outline" size="sm" className="text-xs h-8 gap-1.5">
+        <Button variant="outline" size="sm" className="text-xs h-8 gap-1.5" onClick={() => refetch()}>
           <RefreshCw className="h-3.5 w-3.5" />
-          Re-scan All
+          Refresh
         </Button>
       </PageHeader>
 
-      {/* Source summary cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-        {sources.map((source) => {
-          const Icon = ICON_MAP[source.source] || ShieldCheck;
-          return (
-            <Card key={source.source} className="border-border">
-              <CardContent className="p-4">
-                <div className="flex items-center gap-2 mb-3">
-                  <Icon className="h-4 w-4 text-muted-foreground" />
-                  <span className="text-xs font-semibold">{source.source}</span>
-                </div>
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-2xs text-muted-foreground">Collected</span>
-                    <span className="text-xs font-mono font-semibold">{source.collected}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-2xs text-evidence-verified">Verified</span>
-                    <span className="text-xs font-mono font-semibold text-evidence-verified">{source.verified}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-2xs text-evidence-review">Pending</span>
-                    <span className="text-xs font-mono font-semibold text-evidence-review">{source.pending}</span>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
-
-      {/* Evidence coverage matrix */}
+      {/* Evidence coverage matrix — real data from Applications+Evidence */}
       <Card className="border-border">
         <CardHeader className="pb-3">
           <CardTitle className="text-sm font-semibold">Evidence Coverage Matrix</CardTitle>
+          <p className="text-xs text-muted-foreground">Verification status for candidates in your pipeline.</p>
         </CardHeader>
         <CardContent className="pt-0">
           <div className="overflow-x-auto">
@@ -130,12 +99,11 @@ export default function EvidenceEnginePage() {
               <thead>
                 <tr className="border-b border-border">
                   <th className="text-left text-2xs font-semibold text-muted-foreground uppercase tracking-wider px-3 py-2">Candidate</th>
-                  <th className="text-center text-2xs font-semibold text-muted-foreground uppercase tracking-wider px-3 py-2">Resume</th>
-                  <th className="text-center text-2xs font-semibold text-muted-foreground uppercase tracking-wider px-3 py-2">GitHub</th>
-                  <th className="text-center text-2xs font-semibold text-muted-foreground uppercase tracking-wider px-3 py-2">Interview</th>
-                  <th className="text-center text-2xs font-semibold text-muted-foreground uppercase tracking-wider px-3 py-2">Assessment</th>
-                  <th className="text-center text-2xs font-semibold text-muted-foreground uppercase tracking-wider px-3 py-2">LinkedIn</th>
-                  <th className="text-center text-2xs font-semibold text-muted-foreground uppercase tracking-wider px-3 py-2">Overall</th>
+                  <th className="text-center text-2xs font-semibold text-muted-foreground uppercase tracking-wider px-3 py-2">Claims</th>
+                  <th className="text-center text-2xs font-semibold text-muted-foreground uppercase tracking-wider px-3 py-2">Verified</th>
+                  <th className="text-center text-2xs font-semibold text-muted-foreground uppercase tracking-wider px-3 py-2">Evidence Items</th>
+                  <th className="text-center text-2xs font-semibold text-muted-foreground uppercase tracking-wider px-3 py-2">Verification %</th>
+                  <th className="text-center text-2xs font-semibold text-muted-foreground uppercase tracking-wider px-3 py-2">Match</th>
                 </tr>
               </thead>
               <tbody>
@@ -146,20 +114,28 @@ export default function EvidenceEnginePage() {
                         {row.candidate}
                       </Link>
                     </td>
-                    {[row.resume, row.github, row.interview, row.assessment, row.linkedin].map((has, i) => (
-                      <td key={i} className="text-center px-3 py-2.5">
-                        {has ? (
-                          <CheckCircle2 className="h-4 w-4 text-evidence-verified mx-auto" />
-                        ) : (
-                          <XCircle className="h-4 w-4 text-muted-foreground/30 mx-auto" />
-                        )}
-                      </td>
-                    ))}
+                    <td className="text-center px-3 py-2.5">
+                      <span className="text-xs font-mono">{row.totalClaims ?? 0}</span>
+                    </td>
+                    <td className="text-center px-3 py-2.5">
+                      <span className="text-xs font-mono text-evidence-verified">{row.verifiedClaims ?? 0}</span>
+                    </td>
+                    <td className="text-center px-3 py-2.5">
+                      <span className="text-xs font-mono">{row.totalEvidence ?? 0}</span>
+                    </td>
                     <td className="text-center px-3 py-2.5">
                       <span className={cn(
                         "text-xs font-mono font-bold",
-                        row.overall >= 70 ? 'text-evidence-verified' : row.overall >= 50 ? 'text-evidence-review' : 'text-evidence-risk'
-                      )}>{row.overall}%</span>
+                        (row.overallVerification ?? 0) >= 70 ? 'text-evidence-verified' :
+                        (row.overallVerification ?? 0) >= 30 ? 'text-evidence-review' : 'text-evidence-risk'
+                      )}>{row.overallVerification ?? 0}%</span>
+                    </td>
+                    <td className="text-center px-3 py-2.5">
+                      <span className={cn(
+                        "text-xs font-mono font-bold",
+                        (row.overall ?? 0) >= 70 ? 'text-evidence-verified' :
+                        (row.overall ?? 0) >= 40 ? 'text-evidence-review' : 'text-evidence-risk'
+                      )}>{row.overall ?? 0}%</span>
                     </td>
                   </tr>
                 ))}

@@ -17,15 +17,13 @@ interface Message {
 }
 
 const SUGGESTED_QUERIES = [
-  'Find backend candidates with Docker experience',
-  'Show candidates with strong communication scores',
-  'Who has verified Python skills?',
-  'Compare Arjun and Vikram',
-  'Recommend top 3 candidates for Senior Engineer role',
-  'Which candidates have risk indicators?',
+  'Find candidates with verified Python skills',
+  'Which candidates are in the interview stage?',
+  'Who has the highest match score?',
+  'Show me candidates with missing required skills',
+  'Recommend top 3 candidates for my open roles',
 ];
 
-// TODO: Connect to real Copilot API (Epic 2/4)
 const INITIAL_MESSAGES: Message[] = [
   {
     id: '1',
@@ -155,16 +153,16 @@ export default function CopilotPage() {
         <div className="p-4 border-t border-border bg-muted/10">
           <form onSubmit={(e) => { e.preventDefault(); handleSend(); }} className="flex items-center gap-2">
             <Input
-              placeholder="AI Copilot is under construction..."
+              placeholder="Ask about your candidates, match scores, or verification status..."
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') handleSend();
+                if (e.key === 'Enter' && !isLoading) handleSend();
               }}
-              disabled={true}
+              disabled={isLoading}
               className="pl-4 h-12 text-sm bg-muted/30 border-muted-foreground/20 focus-visible:ring-1 focus-visible:ring-primary/30"
             />
-            <Button size="icon" onClick={() => handleSend()} disabled={true} className="h-12 w-12 shrink-0">
+            <Button size="icon" onClick={() => handleSend()} disabled={isLoading || !inputValue.trim()} className="h-12 w-12 shrink-0">
               <Send className="h-3.5 w-3.5" />
             </Button>
           </form>

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { claimsApi, verificationApi, Claim } from '@/lib/api';
+import { claimsApi, verificationApi, resumeApi, Claim } from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -22,6 +22,7 @@ import {
     Eye,
     AlertTriangle,
     XCircle,
+    RefreshCw,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -61,6 +62,82 @@ const STATUS_CONFIG: Record<string, { label: string; badgeClass: string; icon: R
         icon: <XCircle className="h-3.5 w-3.5" />,
     },
 };
+
+// ─── Extraction Status Banner ─────────────────────────────────────────────────
+
+function ExtractionStatusBanner({ resumeId }: { resumeId?: string }) {
+    const queryClient = useQueryClient();
+
+    const { data: statusData } = useQuery({
+        queryKey: ['extraction-status', resumeId],
+        queryFn: () => resumeApi.getExtractionStatus(resumeId!),
+        enabled: !!resumeId,
+        refetchInterval: (query) => {
+            const status = query.state.data?.data?.data?.extractionStatus;
+            if (status === 'PROCESSING' || status === 'PENDING') return 3000;
+            return false;
+        },
+    });
+
+    const retryMutation = useMutation({
+        mutationFn: () => resumeApi.retryExtraction(resumeId!),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['extraction-status', resumeId] });
+            queryClient.invalidateQueries({ queryKey: ['my-claims'] });
+        },
+    });
+
+    const extraction = statusData?.data?.data;
+    if (!extraction || extraction.extractionStatus === 'COMPLETED') return null;
+
+    if (extraction.extractionStatus === 'PENDING' || extraction.extractionStatus === 'PROCESSING') {
+        return (
+            <Card className="border-amber-300/40 bg-amber-50/50 dark:bg-amber-950/10">
+                <CardContent className="p-4 flex items-center gap-3">
+                    <Loader2 className="h-4 w-4 text-amber-600 animate-spin shrink-0" />
+                    <div className="flex-1">
+                        <p className="text-sm font-medium text-amber-800 dark:text-amber-200">Extracting claims from your resume...</p>
+                        <p className="text-xs text-muted-foreground">This usually takes 5-15 seconds. Claims will appear automatically.</p>
+                    </div>
+                </CardContent>
+            </Card>
+        );
+    }
+
+    if (extraction.extractionStatus === 'FAILED') {
+        return (
+            <Card className="border-evidence-risk/30 bg-evidence-risk/5">
+                <CardContent className="p-4 flex items-center gap-3">
+                    <XCircle className="h-4 w-4 text-evidence-risk shrink-0" />
+                    <div className="flex-1">
+                        <p className="text-sm font-medium text-evidence-risk">Claim extraction failed</p>
+                        <p className="text-xs text-muted-foreground">
+                            {extraction.error?.message || 'An unexpected error occurred.'}
+                            {extraction.retryCount > 0 && ` (${extraction.retryCount} attempts)`}
+                        </p>
+                    </div>
+                    {extraction.error?.retryable !== false && (
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            className="shrink-0 gap-1.5 text-xs"
+                            onClick={() => retryMutation.mutate()}
+                            disabled={retryMutation.isPending}
+                        >
+                            {retryMutation.isPending
+                                ? <Loader2 className="h-3 w-3 animate-spin" />
+                                : <RefreshCw className="h-3 w-3" />
+                            }
+                            Retry
+                        </Button>
+                    )}
+                </CardContent>
+            </Card>
+        );
+    }
+
+    return null;
+}
 
 // ─── Claim Card ───────────────────────────────────────────────────────────────
 
@@ -112,7 +189,7 @@ function ClaimCard({ claim }: { claim: Claim }) {
             {claim.context && (
                 <CardContent className="pt-0">
                     <p className="text-sm text-muted-foreground italic bg-muted/30 p-3 rounded-md border border-border/50 leading-relaxed">
-                        "{claim.context}"
+                        &ldquo;{claim.context}&rdquo;
                     </p>
                 </CardContent>
             )}
@@ -179,6 +256,13 @@ export default function ClaimsProfilePage() {
         queryFn: () => claimsApi.getMyClaims(),
     });
 
+    const { data: resumesData } = useQuery({
+        queryKey: ['my-resumes'],
+        queryFn: () => resumeApi.getAll(),
+    });
+
+    const latestResumeId = resumesData?.data?.data?.resumes?.[0]?._id;
+
     if (isLoading) return <LoadingState message="Loading your evidence profile..." />;
     if (isError) return (
         <ErrorState
@@ -199,13 +283,14 @@ export default function ClaimsProfilePage() {
                     </h1>
                     <p className="text-sm text-muted-foreground">Verified capabilities backed by platform evidence</p>
                 </div>
+                <ExtractionStatusBanner resumeId={latestResumeId} />
                 <EmptyState
                     icon={FileText}
                     title="No claims found"
                     description="Upload your resume to automatically extract claims and begin the verification process."
                     action={{
                         label: 'Upload Resume',
-                        onClick: () => window.location.href = '/dashboard/resume',
+                        onClick: () => window.location.href = '/dashboard/readiness',
                     }}
                 />
             </div>
@@ -231,6 +316,9 @@ export default function ClaimsProfilePage() {
                     Claims extracted from your profile. Each claim remains <strong>UNVERIFIED</strong> until backed by platform evidence.
                 </p>
             </div>
+
+            {/* Extraction status banner */}
+            <ExtractionStatusBanner resumeId={latestResumeId} />
 
             {/* Summary stats */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">

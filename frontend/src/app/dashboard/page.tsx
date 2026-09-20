@@ -1,15 +1,16 @@
 'use client';
 
+import React from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
 import { PageHeader } from '@/components/PageHeader';
 import { EvidenceBadge } from '@/components/EvidenceBadge';
 import { ConfidenceScore } from '@/components/ConfidenceScore';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
-import { recruiterApi } from '@/lib/api';
+import { recruiterApi, dashboardApi } from '@/lib/api';
 import { useQuery } from '@tanstack/react-query';
 import { LoadingState } from '@/components/LoadingState';
 import { ErrorState } from '@/components/ErrorState';
@@ -31,6 +32,12 @@ import {
   CheckCircle2,
   XCircle,
   ArrowUpRight,
+  GraduationCap,
+  Sparkles,
+  Shield,
+  Target,
+  ChevronRight,
+  Award,
 } from 'lucide-react';
 
 const PIPELINE_META = [
@@ -41,29 +48,264 @@ const PIPELINE_META = [
   { label: 'Hired', statuses: ['HIRED'], color: 'bg-evidence-verified/15 text-evidence-verified border-evidence-verified/25' },
 ];
 
-export default function DashboardPage() {
-  const { user } = useAuth();
+function getGreeting() {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 18) return 'Good afternoon';
+  return 'Good evening';
+}
 
+// ─────────────────────────────────────────────────────────────────────────────
+// STUDENT VIEW
+// ─────────────────────────────────────────────────────────────────────────────
+function StudentDashboard({ user }: { user: any }) {
   const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['recruiter-candidates'],
-    queryFn: () => recruiterApi.getCandidates()
+    queryKey: ['student-metrics'],
+    queryFn: () => dashboardApi.getMetrics(),
   });
 
-  const getGreeting = () => {
-    const hour = new Date().getHours();
-    if (hour < 12) return 'Good morning';
-    if (hour < 18) return 'Good afternoon';
-    return 'Good evening';
-  };
-
   if (isLoading) {
-    return <LoadingState message="Loading command center..." />;
+    return <LoadingState message="Loading your student command center..." />;
   }
 
   if (isError) {
     return (
-      <ErrorState 
-        message={error instanceof Error ? error.message : "Failed to load dashboard pipeline data."} 
+      <ErrorState
+        message={error instanceof Error ? error.message : 'Failed to load student dashboard metrics.'}
+        onRetry={refetch}
+      />
+    );
+  }
+
+  const metrics = data?.data?.data;
+  const careerReadiness = metrics?.careerReadiness || 0;
+  const breakdown = metrics?.breakdown || { atsScore: 0, interviewScore: 0, roadmapProgress: 0, profileCompleteness: 30 };
+  const recommendations = metrics?.recommendations || [];
+  const timeline = metrics?.timeline || [];
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title={`${getGreeting()}, ${user?.name?.split(' ')[0] || 'Student'}`}
+        description="Your verified evidence profile and career readiness hub"
+        icon={GraduationCap}
+      >
+        <Link href="/dashboard/claims">
+          <Button variant="outline" size="sm" className="text-xs h-8 gap-1.5">
+            <ShieldCheck className="h-3.5 w-3.5 text-primary" />
+            Evidence Profile
+          </Button>
+        </Link>
+        <Link href="/dashboard/readiness">
+          <Button size="sm" className="text-xs h-8 gap-1.5">
+            <Target className="h-3.5 w-3.5" />
+            Check Readiness
+          </Button>
+        </Link>
+      </PageHeader>
+
+      {/* Hero Stats */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <Card className="border-border">
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-medium text-muted-foreground">Overall Readiness</span>
+              <Award className="h-3.5 w-3.5 text-primary" />
+            </div>
+            <span className="text-2xl font-bold font-mono">{careerReadiness}%</span>
+            <div className="mt-2 h-1.5 rounded-full bg-muted overflow-hidden">
+              <div
+                className="h-full rounded-full bg-primary"
+                style={{ width: `${careerReadiness}%` }}
+              />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-border">
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-medium text-muted-foreground">ATS Resume Score</span>
+              <FileText className="h-3.5 w-3.5 text-blue-500" />
+            </div>
+            <span className="text-2xl font-bold font-mono">{breakdown.atsScore}%</span>
+            <div className="mt-2 h-1.5 rounded-full bg-muted overflow-hidden">
+              <div
+                className="h-full rounded-full bg-blue-500"
+                style={{ width: `${breakdown.atsScore}%` }}
+              />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-border">
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-medium text-muted-foreground">Interview Readiness</span>
+              <Activity className="h-3.5 w-3.5 text-emerald-500" />
+            </div>
+            <span className="text-2xl font-bold font-mono">{breakdown.interviewScore}%</span>
+            <div className="mt-2 h-1.5 rounded-full bg-muted overflow-hidden">
+              <div
+                className="h-full rounded-full bg-emerald-500"
+                style={{ width: `${breakdown.interviewScore}%` }}
+              />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-border">
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-medium text-muted-foreground">Profile Integrity</span>
+              <ShieldCheck className="h-3.5 w-3.5 text-purple-500" />
+            </div>
+            <span className="text-2xl font-bold font-mono">{breakdown.profileCompleteness}%</span>
+            <div className="mt-2 h-1.5 rounded-full bg-muted overflow-hidden">
+              <div
+                className="h-full rounded-full bg-purple-500"
+                style={{ width: `${breakdown.profileCompleteness}%` }}
+              />
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Main Two Column Section */}
+      <div className="grid gap-6 lg:grid-cols-3">
+        {/* Recommended Actions */}
+        <Card className="lg:col-span-2 border-border">
+          <CardHeader className="pb-3">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-primary" />
+                Recommended Steps For You
+              </CardTitle>
+              <Link href="/dashboard/claims">
+                <Button variant="ghost" size="sm" className="text-xs h-7 text-muted-foreground">
+                  Verify Skills
+                </Button>
+              </Link>
+            </div>
+          </CardHeader>
+          <CardContent className="pt-0 space-y-3">
+            {recommendations.length > 0 ? (
+              recommendations.map((rec) => (
+                <div
+                  key={rec.id}
+                  className="flex items-start justify-between gap-4 p-3.5 rounded-lg bg-card/60 border border-border/70 hover:border-primary/40 transition-colors"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-semibold">{rec.title}</span>
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          'text-2xs py-0',
+                          rec.priority === 'high'
+                            ? 'border-red-500/40 text-red-500 bg-red-500/10'
+                            : 'border-blue-500/40 text-blue-500 bg-blue-500/10'
+                        )}
+                      >
+                        {rec.priority.toUpperCase()}
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-muted-foreground">{rec.description}</p>
+                  </div>
+                  <Link href={rec.actionLink} className="shrink-0">
+                    <Button size="sm" variant="outline" className="h-7 text-xs gap-1">
+                      Start <ArrowRight className="h-3 w-3" />
+                    </Button>
+                  </Link>
+                </div>
+              ))
+            ) : (
+              <div className="py-6 text-center text-xs text-muted-foreground">
+                All profile steps up to date! Proceed to test your interview skills.
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Quick Launchpad */}
+        <div className="space-y-6">
+          <Card className="border-border">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                <Target className="h-4 w-4 text-primary" />
+                Quick Launchpad
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="pt-0 space-y-2">
+              <Link href="/dashboard/claims" className="block">
+                <div className="p-3 rounded-lg border border-border hover:bg-muted/50 transition-colors flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <div className="p-1.5 rounded-md bg-primary/10 text-primary">
+                      <ShieldCheck className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold">Evidence Profile</p>
+                      <p className="text-2xs text-muted-foreground">Verify claims with code & credentials</p>
+                    </div>
+                  </div>
+                  <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                </div>
+              </Link>
+
+              <Link href="/dashboard/readiness" className="block">
+                <div className="p-3 rounded-lg border border-border hover:bg-muted/50 transition-colors flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <div className="p-1.5 rounded-md bg-blue-500/10 text-blue-500">
+                      <GraduationCap className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold">Placement Readiness</p>
+                      <p className="text-2xs text-muted-foreground">Detailed benchmark & gap analysis</p>
+                    </div>
+                  </div>
+                  <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                </div>
+              </Link>
+
+              <Link href="/dashboard/interview" className="block">
+                <div className="p-3 rounded-lg border border-border hover:bg-muted/50 transition-colors flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <div className="p-1.5 rounded-md bg-emerald-500/10 text-emerald-500">
+                      <Activity className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold">AI Interview Simulation</p>
+                      <p className="text-2xs text-muted-foreground">Practice technical & behavioral rounds</p>
+                    </div>
+                  </div>
+                  <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                </div>
+              </Link>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// RECRUITER / PLACEMENT OFFICER VIEW
+// ─────────────────────────────────────────────────────────────────────────────
+function RecruiterDashboard({ user }: { user: any }) {
+  const { data, isLoading, isError, error, refetch } = useQuery({
+    queryKey: ['recruiter-candidates'],
+    queryFn: () => recruiterApi.getCandidates(),
+  });
+
+  if (isLoading) {
+    return <LoadingState message="Loading recruiter pipeline..." />;
+  }
+
+  if (isError) {
+    return (
+      <ErrorState
+        message={error instanceof Error ? error.message : 'Failed to load pipeline data.'}
         onRetry={refetch}
       />
     );
@@ -75,17 +317,17 @@ export default function DashboardPage() {
     return (
       <div className="space-y-6">
         <PageHeader
-          title={`${getGreeting()}, ${user?.name?.split(' ')[0] || 'there'}`}
+          title={`${getGreeting()}, ${user?.name?.split(' ')[0] || 'Recruiter'}`}
           description="Your hiring intelligence command center"
           icon={LayoutDashboard}
         />
         <EmptyState
           icon={Users}
           title="No candidates in pipeline"
-          description="Publish jobs to receive applications from students with evidence-backed profiles."
+          description="Publish jobs or invite candidates to see evidence-backed profiles."
           action={{
-            label: "Create Job",
-            href: "/dashboard/jobs/new"
+            label: 'Post New Job',
+            href: '/dashboard/jobs/new',
           }}
         />
       </div>
@@ -93,18 +335,18 @@ export default function DashboardPage() {
   }
 
   // Calculate stage counts dynamically
-  const pipelineStages = PIPELINE_META.map(meta => {
-    const count = candidates.filter(c => meta.statuses.includes(c.status)).length;
+  const pipelineStages = PIPELINE_META.map((meta) => {
+    const count = candidates.filter((c) => meta.statuses.includes(c.status)).length;
     return {
       label: meta.label,
       count,
-      color: meta.color
+      color: meta.color,
     };
   });
 
   // Calculate recent activity from applications
   const recentActivities = candidates
-    .flatMap(c =>
+    .flatMap((c) =>
       (c.applications || []).map((app, idx) => ({
         id: `${c._id}-${idx}`,
         candidate: c.name,
@@ -112,9 +354,14 @@ export default function DashboardPage() {
         detail: `Match: ${app.matchScore}%`,
         time: app.appliedAt ? new Date(app.appliedAt).toLocaleDateString() : '',
         timestamp: app.appliedAt ? new Date(app.appliedAt).getTime() : 0,
-        icon: app.status === 'HIRED' ? CheckCircle2 :
-              app.status === 'REJECTED' ? XCircle :
-              app.status === 'INTERVIEW' ? MessageSquare : FileText
+        icon:
+          app.status === 'HIRED'
+            ? CheckCircle2
+            : app.status === 'REJECTED'
+            ? XCircle
+            : app.status === 'INTERVIEW'
+            ? MessageSquare
+            : FileText,
       }))
     )
     .sort((a, b) => b.timestamp - a.timestamp)
@@ -122,20 +369,20 @@ export default function DashboardPage() {
 
   // Low evidence candidates (evidence score below 30)
   const lowEvidenceCandidates = candidates
-    .filter(c => c.evidenceScore < 30 && c.evidenceScore > 0)
-    .map(c => ({
+    .filter((c) => c.evidenceScore < 30 && c.evidenceScore > 0)
+    .map((c) => ({
       id: c._id,
       name: c.name,
       role: c.role,
       risk: 'Low evidence coverage',
-      confidence: c.evidenceScore
+      confidence: c.evidenceScore,
     }))
     .slice(0, 3);
 
   // Compute top skills dynamically
   const skillMap: Record<string, { count: number; totalConf: number }> = {};
-  candidates.forEach(c => {
-    (c.skills || []).forEach(s => {
+  candidates.forEach((c) => {
+    (c.skills || []).forEach((s) => {
       if (!skillMap[s.name]) {
         skillMap[s.name] = { count: 0, totalConf: 0 };
       }
@@ -148,16 +395,15 @@ export default function DashboardPage() {
     .map(([skill, stats]) => ({
       skill,
       candidates: stats.count,
-      avgConfidence: Math.round(stats.totalConf / stats.count)
+      avgConfidence: Math.round(stats.totalConf / stats.count),
     }))
     .sort((a, b) => b.candidates - a.candidates)
     .slice(0, 5);
 
   return (
     <div className="space-y-6">
-      {/* Page header */}
       <PageHeader
-        title={`${getGreeting()}, ${user?.name?.split(' ')[0] || 'there'}`}
+        title={`${getGreeting()}, ${user?.name?.split(' ')[0] || 'Recruiter'}`}
         description="Your hiring intelligence command center"
         icon={LayoutDashboard}
       >
@@ -185,15 +431,15 @@ export default function DashboardPage() {
                 <ArrowUpRight className="h-3 w-3 text-muted-foreground/40" />
               </div>
               <span className="text-2xl font-bold font-mono tabular-nums tracking-tight">{stage.count}</span>
-              <div className={cn("mt-2 h-1 rounded-full w-full", stage.color.split(' ')[0])} />
+              <div className={cn('mt-2 h-1 rounded-full w-full', stage.color.split(' ')[0])} />
             </CardContent>
           </Card>
         ))}
       </div>
 
-      {/* Main grid: Activity + Evidence + Risk */}
+      {/* Main grid: Activity + Risk + Skills */}
       <div className="grid gap-6 lg:grid-cols-3">
-        {/* Recent Activity — 2 cols */}
+        {/* Recent Activity */}
         <Card className="lg:col-span-2 border-border">
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
@@ -222,7 +468,9 @@ export default function DashboardPage() {
                         <span className="text-2xs text-muted-foreground">·</span>
                         <span className="text-2xs text-muted-foreground">{activity.time}</span>
                       </div>
-                      <p className="text-xs text-muted-foreground mt-0.5">{activity.action} — {activity.detail}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        {activity.action} — {activity.detail}
+                      </p>
                     </div>
                   </div>
                 ))}
@@ -237,7 +485,6 @@ export default function DashboardPage() {
 
         {/* Right column */}
         <div className="space-y-6">
-          {/* Risk Summary */}
           <Card className="border-border">
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-semibold flex items-center gap-2">
@@ -253,8 +500,14 @@ export default function DashboardPage() {
                       <span className="text-xs font-semibold">{candidate.name}</span>
                       <EvidenceBadge level="risk" size="sm" />
                     </div>
-                    <p className="text-2xs text-muted-foreground mb-2">{candidate.role} · {candidate.risk}</p>
-                    <ConfidenceScore score={candidate.confidence} size="sm" reasoning="Evidence gaps detected across multiple sources" />
+                    <p className="text-2xs text-muted-foreground mb-2">
+                      {candidate.role} · {candidate.risk}
+                    </p>
+                    <ConfidenceScore
+                      score={candidate.confidence}
+                      size="sm"
+                      reasoning="Evidence gaps detected across multiple sources"
+                    />
                   </div>
                 ))
               ) : (
@@ -271,7 +524,6 @@ export default function DashboardPage() {
             </CardContent>
           </Card>
 
-          {/* Top Skills in Pipeline */}
           <Card className="border-border">
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-semibold flex items-center gap-2">
@@ -295,7 +547,9 @@ export default function DashboardPage() {
                             style={{ width: `${skill.avgConfidence}%` }}
                           />
                         </div>
-                        <span className="text-2xs font-mono text-muted-foreground w-8 text-right">{skill.avgConfidence}%</span>
+                        <span className="text-2xs font-mono text-muted-foreground w-8 text-right">
+                          {skill.avgConfidence}%
+                        </span>
                       </div>
                     </div>
                   ))}
@@ -311,4 +565,22 @@ export default function DashboardPage() {
       </div>
     </div>
   );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// MAIN DASHBOARD COMPONENT
+// ─────────────────────────────────────────────────────────────────────────────
+export default function DashboardPage() {
+  const { user } = useAuth();
+
+  const isRecruiterOrPlacement =
+    user?.userType === 'recruiter' ||
+    user?.userType === 'placement_officer' ||
+    user?.role === 'admin';
+
+  if (isRecruiterOrPlacement) {
+    return <RecruiterDashboard user={user} />;
+  }
+
+  return <StudentDashboard user={user} />;
 }

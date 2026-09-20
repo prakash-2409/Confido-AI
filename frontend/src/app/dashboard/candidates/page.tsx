@@ -119,7 +119,10 @@ export default function CandidatesPage() {
             action={searchQuery ? {
               label: "Clear Search",
               onClick: () => setSearchQuery('')
-            } : undefined}
+            } : {
+              label: "Post a Job",
+              href: "/dashboard/jobs/new"
+            }}
           />
         </Card>
       ) : (
@@ -130,104 +133,84 @@ export default function CandidatesPage() {
               <thead>
                 <tr className="border-b border-border bg-muted/30">
                   <th className="text-left text-2xs font-semibold text-muted-foreground uppercase tracking-wider px-4 py-3">Candidate</th>
-                  <th className="text-left text-2xs font-semibold text-muted-foreground uppercase tracking-wider px-4 py-3">Evidence</th>
-                  <th className="text-left text-2xs font-semibold text-muted-foreground uppercase tracking-wider px-4 py-3">Readiness</th>
-                  <th className="text-left text-2xs font-semibold text-muted-foreground uppercase tracking-wider px-4 py-3">Sources</th>
+                  <th className="text-left text-2xs font-semibold text-muted-foreground uppercase tracking-wider px-4 py-3">Match</th>
+                  <th className="text-left text-2xs font-semibold text-muted-foreground uppercase tracking-wider px-4 py-3">Verified Skills</th>
+                  <th className="text-left text-2xs font-semibold text-muted-foreground uppercase tracking-wider px-4 py-3">Applications</th>
                   <th className="text-left text-2xs font-semibold text-muted-foreground uppercase tracking-wider px-4 py-3">Status</th>
-                  <th className="text-left text-2xs font-semibold text-muted-foreground uppercase tracking-wider px-4 py-3">Updated</th>
                   <th className="text-right text-2xs font-semibold text-muted-foreground uppercase tracking-wider px-4 py-3"></th>
                 </tr>
               </thead>
               <tbody>
                 {filtered.map((candidate) => {
-                  const evLevel = candidate.skills.some(s => s.level === 'verified') ? 'verified' :
-                                  candidate.skills.some(s => s.level === 'collected') ? 'collected' :
-                                  candidate.skills.some(s => s.level === 'review') ? 'review' : 'risk';
+                  const verifiedCount = (candidate.skills || []).filter(s => s.status === 'VERIFIED').length;
+                  const totalSkills = (candidate.skills || []).length;
+                  const evLevel: EvidenceLevel = verifiedCount > 0 && verifiedCount / Math.max(totalSkills, 1) > 0.5 ? 'verified' :
+                                  verifiedCount > 0 ? 'collected' :
+                                  totalSkills > 0 ? 'review' : 'risk';
                   return (
-                    <tr key={candidate.id || candidate._id} className="border-b border-border/50 hover:bg-muted/20 transition-colors group">
+                    <tr key={candidate._id} className="border-b border-border/50 hover:bg-muted/20 transition-colors group">
                       {/* Candidate info */}
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
                           <div className="h-8 w-8 rounded-full bg-primary/5 flex items-center justify-center shrink-0 text-xs font-semibold text-primary">
-                            {candidate.name.split(' ').map(n => n[0]).join('')}
+                            {candidate.name.split(' ').map((n: string) => n[0]).join('')}
                           </div>
                           <div>
-                            <Link href={`/dashboard/candidates/${candidate.id || candidate._id}`} className="text-xs font-semibold hover:text-primary transition-colors">
+                            <Link href={`/dashboard/candidates/${candidate._id}`} className="text-xs font-semibold hover:text-primary transition-colors">
                               {candidate.name}
                             </Link>
-                            <p className="text-2xs text-muted-foreground">{candidate.role}</p>
+                            <p className="text-2xs text-muted-foreground">{candidate.role || candidate.email}</p>
                           </div>
                         </div>
                       </td>
 
-                      {/* Evidence score */}
+                      {/* Match score (from evidence) */}
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2">
                           <span className="text-xs font-bold font-mono tabular-nums">{candidate.evidenceScore}%</span>
-                          <EvidenceBadge level={evLevel as EvidenceLevel} size="sm" showIcon={false} />
+                          <EvidenceBadge level={evLevel} size="sm" showIcon={false} />
                         </div>
                       </td>
 
-                      {/* Hiring readiness */}
+                      {/* Verified skills count */}
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2">
                           <div className="w-14 h-1.5 bg-muted rounded-full overflow-hidden">
                             <div
                               className={cn(
                                 "h-full rounded-full",
-                                candidate.hiringReadiness >= 70 ? 'bg-evidence-verified' : 
-                                candidate.hiringReadiness >= 50 ? 'bg-evidence-review' : 'bg-evidence-risk'
+                                verifiedCount / Math.max(totalSkills, 1) >= 0.7 ? 'bg-evidence-verified' :
+                                verifiedCount > 0 ? 'bg-evidence-review' : 'bg-evidence-risk'
                               )}
-                              style={{ width: `${candidate.hiringReadiness}%` }}
+                              style={{ width: totalSkills > 0 ? `${(verifiedCount / totalSkills) * 100}%` : '0%' }}
                             />
                           </div>
-                          <span className="text-2xs font-mono text-muted-foreground">{candidate.hiringReadiness}%</span>
+                          <span className="text-2xs font-mono text-muted-foreground">{verifiedCount}/{totalSkills}</span>
                         </div>
                       </td>
 
-                      {/* Evidence sources */}
+                      {/* Application count */}
                       <td className="px-4 py-3">
-                        <div className="flex items-center gap-1">
-                          {Object.entries(candidate.sources).map(([source, has]) => (
-                            <div
-                              key={source}
-                              className={cn(
-                                "h-5 w-5 rounded text-2xs font-semibold flex items-center justify-center border",
-                                has ? "bg-evidence-verified/10 text-evidence-verified border-evidence-verified/20" : "bg-muted/30 text-muted-foreground/30 border-border"
-                              )}
-                              title={source.charAt(0).toUpperCase() + source.slice(1)}
-                            >
-                              {source.charAt(0).toUpperCase()}
-                            </div>
-                          ))}
-                        </div>
+                        <span className="text-xs text-muted-foreground">
+                          {(candidate.applications || []).length} job{(candidate.applications || []).length !== 1 ? 's' : ''}
+                        </span>
                       </td>
 
                       {/* Status */}
                       <td className="px-4 py-3">
-                        <span className={cn("inline-flex items-center px-2 py-0.5 rounded-md text-2xs font-medium border", STATUS_COLORS[candidate.status] || '')}>
+                        <span className={cn("inline-flex items-center px-2 py-0.5 rounded-md text-2xs font-medium border", STATUS_COLORS[candidate.status] || 'bg-muted/30 text-muted-foreground border-border')}>
                           {candidate.status}
-                        </span>
-                      </td>
-
-                      {/* Updated */}
-                      <td className="px-4 py-3">
-                        <span className="text-2xs text-muted-foreground">
-                          {candidate.updatedAt ? new Date(candidate.updatedAt).toLocaleDateString() : 'Recent'}
                         </span>
                       </td>
 
                       {/* Actions */}
                       <td className="px-4 py-3 text-right">
                         <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <Link href={`/dashboard/candidates/${candidate.id || candidate._id}`}>
+                          <Link href={`/dashboard/candidates/${candidate._id}`}>
                             <Button variant="ghost" size="sm" className="h-6 w-6 p-0">
                               <Eye className="h-3 w-3" />
                             </Button>
                           </Link>
-                          <Button variant="ghost" size="sm" className="h-6 w-6 p-0">
-                            <GitCompareArrows className="h-3 w-3" />
-                          </Button>
                           <Button variant="ghost" size="sm" className="h-6 w-6 p-0">
                             <MoreHorizontal className="h-3 w-3" />
                           </Button>

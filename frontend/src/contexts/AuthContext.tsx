@@ -82,24 +82,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
    */
   const checkAuth = useCallback(async () => {
     updateState({ isLoading: true });
-
     try {
       const response = await authApi.getProfile();
       const user = response.data.data.user;
-      
       updateState({
         user,
         isAuthenticated: true,
         isLoading: false,
         error: null,
       });
-
-      // Redirect away from auth pages if logged in
       if (pathname === '/login' || pathname === '/register') {
         router.replace('/dashboard');
       }
     } catch {
-      // Not authenticated - clear state
       updateState({
         user: null,
         isAuthenticated: false,
@@ -134,7 +129,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isAuthenticated: false,
         error: 'Session expired. Please log in again.',
       });
-      router.push('/login');
+      router.replace('/login');
     };
 
     window.addEventListener('auth:unauthorized', handleUnauthorized);
@@ -146,22 +141,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
    */
   const login = useCallback(async (email: string, password: string) => {
     updateState({ isLoading: true, error: null });
-
     try {
       const response = await authApi.login({ email, password });
       const user = response.data.data.user;
-
       updateState({
         user,
         isAuthenticated: true,
         isLoading: false,
         error: null,
       });
-
-      // Initialize CSRF token after login
       await initCsrfToken();
-
-      // Redirect to dashboard
       router.push('/dashboard');
     } catch (error) {
       const message = getErrorMessage(error);

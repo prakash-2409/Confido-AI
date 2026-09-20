@@ -26,7 +26,7 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
     if (!isLoading && !isAuthenticated) {
       const searchParams = new URLSearchParams();
       searchParams.set('from', pathname);
-      router.push(`/login?${searchParams.toString()}`);
+      router.replace(`/login?${searchParams.toString()}`);
     }
   }, [isAuthenticated, isLoading, router, pathname]);
 

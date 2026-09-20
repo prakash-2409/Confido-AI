@@ -105,7 +105,10 @@ api.interceptors.response.use(
   async (error: AxiosError) => {
     const status = error.response?.status;
 
-    if (status === 401 || status === 403) {
+    // Only 401 means the user's session is expired or invalid.
+    // 403 Forbidden is an authorization/permission denial for a specific endpoint,
+    // and must NOT destroy an active user session or eject the user.
+    if (status === 401) {
       setCsrfToken(null);
 
       if (typeof window !== 'undefined' &&
@@ -343,6 +346,30 @@ export const resumeApi = {
    * Delete resume
    */
   delete: (id: string) => api.delete<ApiResponse<null>>(`/resume/${id}`),
+
+  /**
+   * Get claim extraction status for a resume
+   */
+  getExtractionStatus: (id: string) =>
+    api.get<ApiResponse<{
+      extractionStatus: 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
+      startedAt: string | null;
+      completedAt: string | null;
+      failedAt: string | null;
+      retryCount: number;
+      claimsCount: number;
+      error: { code: string; message: string; retryable: boolean } | null;
+    }>>(`/resume/${id}/extraction-status`),
+
+  /**
+   * Retry failed claim extraction
+   */
+  retryExtraction: (id: string) =>
+    api.post<ApiResponse<{
+      extractionStatus: string;
+      claimsCount: number;
+      error: { code: string; message: string; retryable: boolean } | null;
+    }>>(`/resume/${id}/retry-extraction`),
 
   /**
    * Run end-to-end placement readiness evaluation pipeline
@@ -798,6 +825,7 @@ export interface Candidate {
   evidenceScore: number;
   hiringReadiness: number;
   summary?: string;
+  location?: string;
   skills: CandidateSkill[];
   applications: CandidateApplication[];
   matchRequirements?: MatchRequirement[];
@@ -897,6 +925,10 @@ export const recruiterApi = {
       coverage: Array<{
         candidateId: string;
         candidate: string;
+        totalClaims?: number;
+        verifiedClaims?: number;
+        totalEvidence?: number;
+        overallVerification?: number;
         resume: boolean;
         github: boolean;
         interview: boolean;
@@ -1269,11 +1301,15 @@ export interface Application {
   job: string | Job;
   candidate: string | User;
   organization: string | any;
-  status: 'APPLIED' | 'SCREENING' | 'VERIFICATION_REQUESTED' | 'INTERVIEW' | 'OFFER' | 'REJECTED';
+  college?: string | any;
+  drive?: string | any;
+  status: 'APPLIED' | 'SCREENING' | 'ASSESSMENT' | 'VERIFICATION_REQUESTED' | 'INTERVIEW' | 'SHORTLISTED' | 'OFFER' | 'HIRED' | 'REJECTED' | 'WITHDRAWN' | 'FAILED';
   initialMatchSnapshot: any;
   currentMatchSnapshot: any;
   timeline: ApplicationTimelineEvent[];
   verificationRequests: VerificationRequest[];
+  appliedAt?: string;
+  recruiterNotes?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -1288,7 +1324,8 @@ export const jobApi = {
 };
 
 export const applicationApi = {
-  getMyApplications: () => api.get<ApiResponse<{ applications: Application[]; count: number }>>('/applications/my-applications'),
+  getMyApplications: () => api.get<ApiResponse<{ applications: Application[]; count: number }>>('/applications/me'),
+  getById: (id: string) => api.get<ApiResponse<{ application: Application }>>(`/applications/${id}`),
   updateStatus: (id: string, status: string) => api.patch<ApiResponse<{ application: Application }>>(`/applications/${id}/status`, { status }),
   requestVerification: (id: string, skill: string) => api.post<ApiResponse<{ application: Application }>>(`/applications/${id}/verification-request`, { skill }),
 };
@@ -1346,6 +1383,69 @@ export interface PlacementDrive {
   status: 'DRAFT' | 'OPEN' | 'CLOSED' | 'COMPLETED' | 'CANCELLED';
   createdAt: string;
 }
+
+// ============================================================================
+// IIA (Interview Intelligence Analysis) API
+// ============================================================================
+
+export interface IIAScores {
+  overall: number | null;
+  confidence: number | null;
+  communication: number | null;
+  attention: number | null;
+  environment: number | null;
+  engagement: number | null;
+}
+
+export interface IIASessionStatus {
+  sessionId: string;
+  status: 'created' | 'uploaded' | 'processing' | 'completed' | 'failed';
+  progress: number | null;
+  errors: string[] | null;
+}
+
+export interface IIAResults {
+  sessionId: string;
+  insufficientData: boolean;
+  scores: IIAScores | null;
+  insufficiencyReason: string | null;
+  candidateReport: any;
+  recruiterReport: any;
+  events: any;
+  videoSummary: any;
+}
+
+export const iiaApi = {
+  checkHealth: () =>
+    api.get<ApiResponse<{ iiaAvailable: boolean; iiaUrl: string }>>('/recruiter/iia/health'),
+
+  createSession: (data: { candidateId?: string; candidateName: string; interviewType?: string; durationMinutes?: number }) =>
+    api.post<ApiResponse<{ sessionId: string; status: string; message: string }>>('/recruiter/iia/sessions', data),
+
+  uploadVideo: (sessionId: string, file: File) => {
+    const formData = new FormData();
+    formData.append('video', file);
+    return api.post<ApiResponse<{
+      sessionId: string;
+      status: string;
+      durationSeconds: number;
+      fps: number;
+      resolution: string;
+    }>>(`/recruiter/iia/sessions/${sessionId}/upload`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 120000,
+    });
+  },
+
+  startAnalysis: (sessionId: string) =>
+    api.post<ApiResponse<{ sessionId: string; status: string; message: string }>>(`/recruiter/iia/sessions/${sessionId}/analyze`),
+
+  getStatus: (sessionId: string) =>
+    api.get<ApiResponse<IIASessionStatus>>(`/recruiter/iia/sessions/${sessionId}/status`),
+
+  getResults: (sessionId: string) =>
+    api.get<ApiResponse<IIAResults>>(`/recruiter/iia/sessions/${sessionId}/results`),
+};
 
 export const collegeApi = {
   getDashboardMetrics: () => api.get<ApiResponse<any>>('/college/dashboard'),

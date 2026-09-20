@@ -34,6 +34,11 @@ const applyToJob = async (req, res, next) => {
         if (!job) throw new ApiError(404, 'Job not found');
         if (job.status !== 'PUBLISHED') throw new ApiError(400, 'Job is not open for applications');
 
+        // Application deadline enforcement
+        if (job.applicationDeadline && new Date() > new Date(job.applicationDeadline)) {
+            throw new ApiError(400, 'Application deadline has passed');
+        }
+
         // Prevent duplicates
         const existing = await Application.findOne({ job: jobId, candidate: req.user._id });
         if (existing) {
@@ -139,14 +144,34 @@ const getApplicationById = async (req, res, next) => {
 };
 
 /**
+ * Valid application status transitions.
+ * Key = current status, Value = array of allowed next statuses.
+ */
+const VALID_TRANSITIONS = {
+    'APPLIED':      ['SCREENING', 'REJECTED', 'WITHDRAWN'],
+    'SCREENING':    ['ASSESSMENT', 'INTERVIEW', 'REJECTED', 'WITHDRAWN'],
+    'ASSESSMENT':   ['INTERVIEW', 'SHORTLISTED', 'REJECTED', 'WITHDRAWN'],
+    'INTERVIEW':    ['SHORTLISTED', 'OFFER', 'REJECTED', 'WITHDRAWN'],
+    'SHORTLISTED':  ['OFFER', 'REJECTED', 'WITHDRAWN'],
+    'OFFER':        ['HIRED', 'REJECTED', 'WITHDRAWN'],
+    'HIRED':        [],
+    'REJECTED':     [],
+    'WITHDRAWN':    [],
+    'FAILED':       [],
+    'SUBMITTING':   ['APPLIED', 'FAILED'],
+};
+
+/**
  * Update Application Status (Recruiter only)
  * PATCH /api/v1/applications/:id/status
  */
 const updateApplicationStatus = async (req, res, next) => {
     try {
         const { status } = req.body;
+
+        if (!status) throw new ApiError(400, 'status is required');
+
         const application = await Application.findById(req.params.id);
-        
         if (!application) throw new ApiError(404, 'Application not found');
 
         const org = await Organization.findOne({ recruiters: req.user._id });
@@ -155,13 +180,23 @@ const updateApplicationStatus = async (req, res, next) => {
         }
 
         const oldStatus = application.status;
+
+        // Validate state transition
+        const allowedNext = VALID_TRANSITIONS[oldStatus];
+        if (!allowedNext) {
+            throw new ApiError(400, `Application is in terminal state '${oldStatus}' and cannot be changed`);
+        }
+        if (!allowedNext.includes(status)) {
+            throw new ApiError(400, `Invalid transition: '${oldStatus}' → '${status}'. Allowed: ${allowedNext.join(', ') || 'none'}`);
+        }
+
         application.status = status;
-        
+
         await logTimelineEvent(
-            application, 
-            'STATUS_CHANGED', 
-            req.user._id, 
-            `Status changed from ${oldStatus} to ${status}`, 
+            application,
+            'STATUS_CHANGED',
+            req.user._id,
+            `Status changed from ${oldStatus} to ${status}`,
             { oldStatus, newStatus: status }
         );
 

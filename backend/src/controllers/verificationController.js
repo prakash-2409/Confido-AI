@@ -385,7 +385,41 @@ const completeSession = async (req, res, next) => {
             });
         }
 
-        // ── STEP 4: Update session and claim ─────────────────────────────────
+        // ── STEP 4: Recalculate Application match snapshots ────────────────────
+        // All active applications for this candidate should reflect updated evidence
+        try {
+            const Application = require('../models/Application');
+            const Job = require('../models/Job');
+            const { calculateEvidenceMatch } = require('../services/evidenceMatchingService');
+
+            const activeApplications = await Application.find({
+                candidate: session.candidate,
+                status: { $nin: ['REJECTED', 'WITHDRAWN', 'HIRED'] },
+            }).populate('job', 'requirements');
+
+            for (const app of activeApplications) {
+                if (app.job?.requirements?.length > 0) {
+                    const newMatch = await calculateEvidenceMatch(app.job.requirements, session.candidate);
+                    app.currentMatchSnapshot = newMatch;
+                    app.timeline.push({
+                        eventType: 'MATCH_RECALCULATED',
+                        actor: session.candidate,
+                        summary: `Match recalculated after verification (${node?.verificationStatus || 'updated'})`,
+                        metadata: { overallMatch: newMatch.overallMatch, trigger: 'verification_completed' },
+                        timestamp: new Date(),
+                    });
+                    await app.save();
+                }
+            }
+
+            if (activeApplications.length > 0) {
+                logger.info(`Recalculated match for ${activeApplications.length} application(s) after verification of claim ${claim._id}`);
+            }
+        } catch (matchErr) {
+            logger.error(`Match recalculation failed after verification: ${matchErr.message}`);
+        }
+
+        // ── STEP 5: Update session and claim ─────────────────────────────────
         session.status = 'completed';
         session.completedAt = new Date();
         session.evidenceIds = [evidence._id];

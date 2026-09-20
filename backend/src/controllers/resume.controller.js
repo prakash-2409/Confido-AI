@@ -18,6 +18,7 @@ const { parseResume } = require('../utils/resumeParser');
 const { ApiError } = require('../middlewares/errorHandler');
 const { runPlacementReadinessPipeline } = require('../services/readinessPipeline');
 const PlacementReadiness = require('../models/PlacementReadiness');
+const { scheduleExtraction, runExtraction } = require('../services/claimExtractionService');
 
 /**
  * Upload and parse a new resume
@@ -63,10 +64,10 @@ const uploadResume = async (req, res, next) => {
             profileCompleteness: Math.max(req.user.profileCompleteness || 0, 50), // Resume bumps progress
         });
 
-        // 4. Send response
+        // 4. Send response (extraction status visible immediately)
         res.status(201).json({
             success: true,
-            message: 'Resume uploaded and processed successfully',
+            message: 'Resume uploaded. Claim extraction started.',
             data: {
                 resume: {
                     _id: resume._id,
@@ -74,6 +75,7 @@ const uploadResume = async (req, res, next) => {
                     fileType: resume.fileType,
                     fileSize: resume.fileSize,
                     status: resume.status,
+                    extractionStatus: resume.extractionStatus,
                     createdAt: resume.createdAt,
                     textLength: extractedText.length,
                     preview: extractedText.substring(0, 200) + '...',
@@ -81,31 +83,8 @@ const uploadResume = async (req, res, next) => {
             },
         });
 
-        // 5. Trigger async analysis to extract Claims
-        (async () => {
-            try {
-                const response = await axios.post(`${config.mlService.url}/analyze`, {
-                    resume_text: extractedText,
-                    job_description: "" // Keep this for backwards compatibility if needed, though we removed it from ML schema
-                });
-                
-                const claims = response.data.claims;
-                if (claims && claims.length > 0) {
-                    const claimDocs = claims.map(c => ({
-                        candidate: req.user._id,
-                        source: 'Resume Upload',
-                        sourceRef: resume._id,
-                        type: c.type,
-                        value: c.value,
-                        context: c.context,
-                        status: 'unverified'
-                    }));
-                    await Claim.insertMany(claimDocs);
-                }
-            } catch (err) {
-                console.error('Failed to extract claims from resume:', err.message);
-            }
-        })();
+        // 5. Schedule reliable extraction with retry/backoff
+        scheduleExtraction(resume._id.toString(), req.user._id.toString());
     } catch (error) {
         next(error);
     }
@@ -401,6 +380,83 @@ const getReadinessHistory = async (req, res, next) => {
     }
 };
 
+/**
+ * Get extraction status for a resume
+ * GET /api/v1/resume/:id/extraction-status
+ */
+const getExtractionStatus = async (req, res, next) => {
+    try {
+        const resume = await Resume.findOne({
+            _id: req.params.id,
+            user: req.user._id,
+        }).select('extractionStatus extractionStartedAt extractionCompletedAt extractionFailedAt extractionRetryCount extractionError extractionClaimsCount');
+
+        if (!resume) {
+            throw new ApiError(404, 'Resume not found');
+        }
+
+        res.status(200).json({
+            success: true,
+            data: {
+                extractionStatus: resume.extractionStatus,
+                startedAt: resume.extractionStartedAt,
+                completedAt: resume.extractionCompletedAt,
+                failedAt: resume.extractionFailedAt,
+                retryCount: resume.extractionRetryCount,
+                claimsCount: resume.extractionClaimsCount,
+                error: resume.extractionStatus === 'FAILED' ? {
+                    code: resume.extractionError?.code || null,
+                    message: resume.extractionError?.message || null,
+                    retryable: resume.extractionError?.retryable ?? false,
+                } : null,
+            },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+/**
+ * Retry failed extraction
+ * POST /api/v1/resume/:id/retry-extraction
+ */
+const retryExtraction = async (req, res, next) => {
+    try {
+        const resume = await Resume.findOne({
+            _id: req.params.id,
+            user: req.user._id,
+        });
+
+        if (!resume) {
+            throw new ApiError(404, 'Resume not found');
+        }
+
+        if (resume.extractionStatus === 'PROCESSING') {
+            throw new ApiError(409, 'Extraction is already in progress');
+        }
+
+        if (resume.extractionStatus === 'COMPLETED') {
+            throw new ApiError(409, 'Extraction already completed successfully');
+        }
+
+        const result = await runExtraction(req.params.id, req.user._id.toString());
+
+        res.status(200).json({
+            success: true,
+            message: result.status === 'COMPLETED'
+                ? `Extraction completed. ${result.claimsCount} claims extracted.`
+                : `Extraction ${result.status.toLowerCase()}. ${result.error?.message || ''}`,
+            data: {
+                extractionStatus: result.status,
+                claimsCount: result.claimsCount,
+                error: result.error || null,
+            },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
 module.exports = {
     uploadResume,
     getMyResumes,
@@ -412,5 +468,7 @@ module.exports = {
     getRecommendations,
     getEvidenceList,
     getGithubAnalysis,
-    getReadinessHistory
+    getReadinessHistory,
+    getExtractionStatus,
+    retryExtraction,
 };

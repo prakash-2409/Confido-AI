@@ -22,7 +22,9 @@ const {
     getRecommendations,
     getEvidenceList,
     getGithubAnalysis,
-    getReadinessHistory
+    getReadinessHistory,
+    getExtractionStatus,
+    retryExtraction,
 } = require('../controllers/resume.controller');
 const { getResumeHistory } = require('../controllers/intelligence.controller');
 const { analyzeResumeAgainstJob, getResumeSuggestions } = require('../controllers/analysis.controller');
@@ -45,6 +47,10 @@ router.get('/recommendations/:candidateId', getRecommendations);
 router.get('/evidence/:candidateId', getEvidenceList);
 router.get('/github-analysis/:candidateId', getGithubAnalysis);
 router.get('/history/:candidateId', getReadinessHistory);
+
+// Extraction status & retry
+router.get('/:id/extraction-status', getExtractionStatus);
+router.post('/:id/retry-extraction', retryExtraction);
 
 // Analysis
 router.post('/:id/analyze', analyzeResumeAgainstJob);

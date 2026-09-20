@@ -14,6 +14,7 @@
  */
 
 const express = require('express');
+const multer = require('multer');
 const { protect, requireUserType } = require('../middlewares/auth');
 const {
     getCandidates,
@@ -26,8 +27,10 @@ const {
     getEvidenceSummary,
     queryCopilot
 } = require('../controllers/recruiter.controller');
+const iia = require('../controllers/iia.controller');
 
 const router = express.Router();
+const videoUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 500 * 1024 * 1024 } });
 
 // Apply authorization check - protect routes and require recruiter/placement_officer
 router.use(protect);
@@ -43,5 +46,13 @@ router.get('/placement', getPlacementStats);
 router.get('/analytics', getHiringAnalytics);
 router.get('/evidence', getEvidenceSummary);
 router.post('/copilot', queryCopilot);
+
+// IIA (Interview Intelligence Analysis) integration
+router.get('/iia/health', iia.getHealth);
+router.post('/iia/sessions', iia.createSession);
+router.post('/iia/sessions/:id/upload', videoUpload.single('video'), iia.uploadVideo);
+router.post('/iia/sessions/:id/analyze', iia.startAnalysis);
+router.get('/iia/sessions/:id/status', iia.getAnalysisStatus);
+router.get('/iia/sessions/:id/results', iia.getResults);
 
 module.exports = router;

@@ -61,12 +61,18 @@ app.use(cookieParser());
 // RATE LIMITING
 // ============================================================
 
-// Build rate limiter store — use Redis if available, fall back to in-memory
+// Build rate limiter stores.
+// Only attach Redis store when REDIS_URL is explicitly configured AND we are not
+// in test mode (tests run without Redis). Without Redis, express-rate-limit falls
+// back to an in-memory store automatically.
+const useRedisRateLimiting = process.env.REDIS_URL && config.env !== 'test';
+
 let rateLimitStore;
 let authRateLimitStore;
-try {
-    const client = getRedisClient();
-    if (client) {
+
+if (useRedisRateLimiting) {
+    try {
+        const client = getRedisClient();
         rateLimitStore = new RedisStore({
             sendCommand: (...args) => client.sendCommand(args),
         });
@@ -74,9 +80,9 @@ try {
             sendCommand: (...args) => client.sendCommand(args),
             prefix: 'rl:auth:'
         });
+    } catch (err) {
+        console.warn('Redis rate limiting unavailable, falling back to in-memory store:', err.message);
     }
-} catch (err) {
-    console.warn('Redis unavailable for rate limiting, using in-memory store');
 }
 
 // General API rate limiter

@@ -80,6 +80,23 @@ const resumeSchema = new mongoose.Schema(
             type: String,
             default: null,
         },
+
+        // ── Claim Extraction Processing State ────────────────────────────────
+        extractionStatus: {
+            type: String,
+            enum: ['PENDING', 'PROCESSING', 'COMPLETED', 'FAILED'],
+            default: 'PENDING',
+        },
+        extractionStartedAt: { type: Date, default: null },
+        extractionCompletedAt: { type: Date, default: null },
+        extractionFailedAt: { type: Date, default: null },
+        extractionRetryCount: { type: Number, default: 0, min: 0 },
+        extractionError: {
+            code: { type: String, default: null },
+            message: { type: String, default: null },
+            retryable: { type: Boolean, default: true },
+        },
+        extractionClaimsCount: { type: Number, default: 0 },
     },
     {
         timestamps: true,

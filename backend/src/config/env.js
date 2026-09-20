@@ -76,9 +76,14 @@ const config = {
     credentials: true,
   },
   
-  // ML Service
+  // ML Service (resume analysis, question generation)
   mlService: {
     url: process.env.ML_SERVICE_URL || 'http://localhost:8000',
+  },
+
+  // IIA Service (Interview Intelligence Analysis — video processing)
+  iiaService: {
+    url: process.env.IIA_SERVICE_URL || 'http://localhost:8001',
   },
   
   // File Upload

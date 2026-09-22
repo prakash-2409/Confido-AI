@@ -37,7 +37,7 @@ const nextConfig = {
               "style-src 'self' 'unsafe-inline'",
               "img-src 'self' data: blob: https:",
               "font-src 'self' data:",
-              "connect-src 'self' http://localhost:5000 http://localhost:8000 http://localhost:8001",
+              `connect-src 'self' ${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'} ${process.env.NEXT_PUBLIC_ML_URL || 'http://localhost:8000'} http://localhost:8001`,
               "frame-ancestors 'none'",
             ].join('; '),
           },

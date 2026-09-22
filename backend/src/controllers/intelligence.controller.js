@@ -27,7 +27,18 @@ const analyzeAts = async (req, res, next) => {
         let jobRole = await JobRole.findOne({ title: targetRole });
         if (!jobRole) jobRole = await JobRole.findOne({ title: 'Software Engineer' });
 
-        const report = analyzeResumeAts(resume, resume.extractedText, jobRole.requiredSkills);
+        // Check if a PlacementReadiness doc has a parsedResume we can use
+        const latestReadiness = await PlacementReadiness.findOne({ user: req.user._id, resume: resumeId })
+            .sort({ createdAt: -1 });
+        const parsedResume = latestReadiness?.parsedResume || {
+            personal: { email: '', phone: '' },
+            skills: resume.skills || [],
+            experience: [],
+            projects: [],
+            education: [],
+            achievements: [],
+        };
+        const report = analyzeResumeAts(parsedResume, resume.extractedText, jobRole.requiredSkills);
 
         res.status(200).json({
             success: true,

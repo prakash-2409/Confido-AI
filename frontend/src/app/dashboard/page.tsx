@@ -112,7 +112,9 @@ function StudentDashboard({ user }: { user: any }) {
               <span className="text-xs font-medium text-muted-foreground">Overall Readiness</span>
               <Award className="h-3.5 w-3.5 text-primary" />
             </div>
-            <span className="text-2xl font-bold font-mono">{careerReadiness}%</span>
+            <span className="text-2xl font-bold font-mono">
+              {careerReadiness > 0 ? `${careerReadiness}%` : <span className="text-base text-muted-foreground">Not assessed</span>}
+            </span>
             <div className="mt-2 h-1.5 rounded-full bg-muted overflow-hidden">
               <div
                 className="h-full rounded-full bg-primary"
@@ -128,7 +130,9 @@ function StudentDashboard({ user }: { user: any }) {
               <span className="text-xs font-medium text-muted-foreground">ATS Resume Score</span>
               <FileText className="h-3.5 w-3.5 text-blue-500" />
             </div>
-            <span className="text-2xl font-bold font-mono">{breakdown.atsScore}%</span>
+            <span className="text-2xl font-bold font-mono">
+              {breakdown.atsScore > 0 ? `${breakdown.atsScore}%` : <span className="text-base text-muted-foreground">Not analyzed</span>}
+            </span>
             <div className="mt-2 h-1.5 rounded-full bg-muted overflow-hidden">
               <div
                 className="h-full rounded-full bg-blue-500"
@@ -144,7 +148,9 @@ function StudentDashboard({ user }: { user: any }) {
               <span className="text-xs font-medium text-muted-foreground">Interview Readiness</span>
               <Activity className="h-3.5 w-3.5 text-emerald-500" />
             </div>
-            <span className="text-2xl font-bold font-mono">{breakdown.interviewScore}%</span>
+            <span className="text-2xl font-bold font-mono">
+              {breakdown.interviewScore > 0 ? `${breakdown.interviewScore}%` : <span className="text-base text-muted-foreground">Not assessed</span>}
+            </span>
             <div className="mt-2 h-1.5 rounded-full bg-muted overflow-hidden">
               <div
                 className="h-full rounded-full bg-emerald-500"

@@ -2,6 +2,7 @@ const User = require('../models/User');
 const Resume = require('../models/Resume');
 const Interview = require('../models/Interview');
 const LearningRoadmap = require('../models/LearningRoadmap');
+const PlacementReadiness = require('../models/PlacementReadiness');
 
 /**
  * Recalculates and updates the Career Readiness score for a user
@@ -15,10 +16,19 @@ const updateCareerReadiness = async (userId) => {
 
     const profileCompleteness = user.profileCompleteness || 0;
 
-    // 2. Fetch latest analyzed resume score
+    // 2. Fetch latest analyzed resume score (primary source)
     const latestResume = await Resume.findOne({ user: userId, status: 'analyzed' })
         .sort({ createdAt: -1 });
-    const atsScore = latestResume && latestResume.atsScore ? latestResume.atsScore : 0;
+    let atsScore = latestResume && latestResume.atsScore ? latestResume.atsScore : 0;
+
+    // 2b. Fallback: check PlacementReadiness if Resume has no ATS score
+    if (atsScore === 0) {
+        const latestReadiness = await PlacementReadiness.findOne({ user: userId })
+            .sort({ createdAt: -1 });
+        if (latestReadiness && latestReadiness.readinessScore > 0) {
+            atsScore = latestReadiness.categoryScores?.technicalSkills || latestReadiness.readinessScore;
+        }
+    }
 
     // 3. Fetch completed interviews average score
     const completedInterviews = await Interview.find({ user: userId, status: 'completed' });

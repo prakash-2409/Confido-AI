@@ -9,7 +9,6 @@
 const fs = require('fs');
 const path = require('path');
 
-const pdf = require('pdf-parse');
 const mammoth = require('mammoth');
 const { ApiError } = require('../middlewares/errorHandler');
 
@@ -21,7 +20,7 @@ const { ApiError } = require('../middlewares/errorHandler');
 const parseResume = async (file) => {
     try {
         console.log('📄 Parsing resume:', file.originalname, 'Type:', file.mimetype);
-        
+
         const buffer = fs.readFileSync(file.path);
         console.log('📄 File buffer size:', buffer.length, 'bytes');
 
@@ -45,26 +44,43 @@ const parseResume = async (file) => {
 };
 
 /**
- * Extract text from PDF buffer
- * @param {Buffer} buffer 
- * @param {string} filename - Original filename for logging
- * @returns {Promise<string>}
+ * Extract text from PDF buffer using pdfjs-dist directly.
+ * pdf-parse v1.1.4 bundles pdfjs-dist v1.10.100 which is incompatible with Node.js v24+.
+ * Falls back to pdf-parse if pdfjs-dist is not installed separately.
  */
 const parsePdf = async (buffer, filename = 'unknown') => {
     try {
         console.log('📄 Attempting PDF parse for:', filename);
-        
-        const data = await pdf(buffer);
-        console.log('✅ PDF parsed successfully. Pages:', data.numpages, 'Text length:', data.text?.length);
-        
-        if (!data.text || data.text.trim().length === 0) {
+
+        let text;
+        try {
+            const pdfjs = require('pdfjs-dist/legacy/build/pdf.js');
+            const uint8 = new Uint8Array(buffer);
+            const doc = await pdfjs.getDocument({ data: uint8, useSystemFonts: true }).promise;
+            const pages = [];
+            for (let i = 1; i <= doc.numPages; i++) {
+                const page = await doc.getPage(i);
+                const content = await page.getTextContent();
+                const pageText = content.items.map(item => item.str).join(' ');
+                pages.push(pageText);
+            }
+            text = pages.join('\n\n');
+            console.log('✅ PDF parsed via pdfjs-dist. Pages:', doc.numPages, 'Text length:', text?.length);
+        } catch (pdfjsError) {
+            console.warn('⚠️ pdfjs-dist unavailable, falling back to pdf-parse:', pdfjsError.message);
+            const pdf = require('pdf-parse');
+            const data = await pdf(buffer);
+            text = data.text;
+            console.log('✅ PDF parsed via pdf-parse. Pages:', data.numpages, 'Text length:', text?.length);
+        }
+
+        if (!text || text.trim().length === 0) {
             throw new Error('PDF appears to be empty or image-based (no extractable text)');
         }
-        
-        return cleanText(data.text);
+
+        return cleanText(text);
     } catch (error) {
         console.error('❌ PDF parse error details:', error.message);
-        console.error('❌ Full error:', error);
         throw new Error(`Could not parse PDF file: ${error.message}`);
     }
 };

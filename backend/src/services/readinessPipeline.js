@@ -316,6 +316,18 @@ const runPlacementReadinessPipeline = async (userId, resumeId, targetRoleTitle) 
         roadmap
     };
 
+    // 8.5 Compute ATS score using the heuristic ATS engine
+    const { analyzeResumeAts } = require('./atsService');
+    const atsReport = analyzeResumeAts(parsedResume, resume.extractedText, jobRole.requiredSkills);
+    const atsScore = atsReport.overallAtsScore;
+
+    // 8.6 Write ATS score back to the Resume model so dashboard readinessEngine can read it
+    resume.atsScore = atsScore;
+    resume.status = 'analyzed';
+    resume.skills = parsedResume.skills || [];
+    resume.missingKeywords = missingSkills.map(s => s.name);
+    await resume.save();
+
     // 9. Version and database store
     console.log('💾 Step 7: Saving PlacementReadiness assessment to database');
     const existingAssessments = await PlacementReadiness.countDocuments({ user: userId });
@@ -349,7 +361,7 @@ const runPlacementReadinessPipeline = async (userId, resumeId, targetRoleTitle) 
         resume: resumeId,
         version,
         parsedResume,
-        atsScore: Math.round(technicalSkills * 0.9 + 5), // ATS score heuristic baseline
+        atsScore,
         categoryScores,
         recommendations,
         githubSnapshot: githubAnalysis,
@@ -370,7 +382,7 @@ const runPlacementReadinessPipeline = async (userId, resumeId, targetRoleTitle) 
     }
     timeline.scores.push({
         readinessScore: weightedScore,
-        atsScore: Math.round(technicalSkills * 0.9 + 5),
+        atsScore,
         githubScore: githubAnalysis.githubScore || 60,
         projectsScore: categoryScores.projects || 70,
         timestamp: new Date()

@@ -51,11 +51,12 @@ Today the backend is JavaScript/Express, the web frontend is TypeScript/Next.js,
 
 ## Quick start
 
-**Local development only.** Use Git, Docker Engine/Desktop and Docker Compose v2. Do not upload real applicant data.
+**Local development only.** Use Git, Docker Engine/Desktop and Docker Compose v2. After cloning, create an untracked root `.env` with unique JWT values as described in the [development guide](docs/DEVELOPMENT.md) before starting services. Do not upload real applicant data.
 
 ```bash
 git clone https://github.com/prakash-2409/Confido-AI.git
 cd Confido-AI
+# Configure the local .env before starting (see development guide).
 docker compose config --quiet
 docker compose up --build
 ```

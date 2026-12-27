@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Contribution guide
+    url: https://github.com/prakash-2409/Confido-AI/blob/main/CONTRIBUTING.md
+    about: Find setup, issue selection and pull request guidelines.
+  - name: Security policy
+    url: https://github.com/prakash-2409/Confido-AI/blob/main/SECURITY.md
+    about: Report vulnerabilities privately; never post sensitive details in public issues.

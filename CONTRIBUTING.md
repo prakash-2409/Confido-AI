@@ -1,49 +1,51 @@
 # Contributing to Confido AI
 
-Welcome! Thank you for considering contributing to Confido AI. To make it as easy as possible to get started, this project is fully containerized using **Docker**. 
+Thanks for helping build evidence-grounded hiring intelligence. New developers and experienced contributors are welcome.
 
-This means you do **not** need to install Node.js, Python, or MongoDB on your local machine. Everything runs in isolated containers!
+## 1. Pick a focused issue
 
-## Getting Started (The Easy Way)
+- [Good first issues](https://github.com/prakash-2409/Confido-AI/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22good%20first%20issue%22): small, scoped tasks suitable for newcomers.
+- [Help wanted](https://github.com/prakash-2409/Confido-AI/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22help%20wanted%22): larger work that may need design discussion.
+- For significant changes, open an issue first and agree on scope before writing code.
 
-### Prerequisites
-All you need installed on your machine is:
-1. [Git](https://git-scm.com/)
-2. [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+Comment with your proposed approach if you want to work on an issue. Check existing PRs and assignees to avoid duplicating work. Maintainers may ask for clarification or request a smaller patch.
 
-### 1. Clone the Repository
-Clone this repository to your local machine:
+## 2. Set up a fork
+
+Fork the repository on GitHub, then clone your fork.
+
 ```bash
-git clone <YOUR_GITHUB_REPOSITORY_URL_HERE>
+git clone https://github.com/YOUR_USERNAME/Confido-AI.git
 cd Confido-AI
+git remote add upstream https://github.com/prakash-2409/Confido-AI.git
+git fetch upstream
+git switch -c fix/short-description upstream/main
 ```
 
-### 2. Start the Application
-We use Docker Compose to spin up the Database, Backend, ML Service, and Frontend all at once.
+Follow the [development guide](docs/DEVELOPMENT.md). You may run just the service relevant to your change. No paid API should be required for unit tests; use synthetic fixtures or mock external integrations.
 
-Navigate to the `docker` folder and run:
+## 3. Make a small, reviewable change
+
+- Follow existing JavaScript, TypeScript or Python conventions.
+- Preserve API contracts and authorization boundaries.
+- Do not add unnecessary dependencies or unrelated formatting.
+- Add regression tests for behavior changes, and update documentation when interfaces change.
+- AI-assisted contributions are welcome only when you understand, review and test the changes yourself. Do not submit generated bulk changes, fabricated benchmarks or confidential data.
+
+Run the checks applicable to your change. The CI workflow is authoritative for GitHub checks; see [development guide](docs/DEVELOPMENT.md). If a baseline check fails, explain which check, how you reproduced it and whether your change affects it.
+
+## 4. Send a pull request
+
 ```bash
-cd docker
-docker compose up
+git add <changed-files>
+git commit -m "fix: describe the change"
+git push -u origin fix/short-description
 ```
 
-*Note: The first time you run this, it may take a few minutes to download the base images and build the containers.*
+Open a PR against `main` and link the issue (for an agreed fix, use `Closes #123`). Include the problem, change, tests run, relevant screenshots using synthetic data and known limitations. Respond respectfully to reviews. Avoid force-pushing a shared branch.
 
-### 3. Access the Application
-Once the terminal shows that all containers are running and healthy, you can access the application in your browser:
+## Review criteria
 
-- **Frontend Application**: [http://localhost:3001](http://localhost:3001)
-- **Backend API**: [http://localhost:5000](http://localhost:5000)
-- **Machine Learning API**: [http://localhost:8000](http://localhost:8000)
+A good PR has one purpose, evidence that it works, no secrets or private candidate data, and no unnecessary changes. Product features must preserve human review and explainability; we do not accept automatic rejection or pseudoscientific candidate scoring.
 
-## Making Changes
-The Docker containers are set up with **Hot Reloading**. 
-This means you can edit the code in the `frontend`, `backend`, or `ml-service` folders using your favorite code editor (like VS Code), and the changes will automatically reflect in the running application without you having to restart the containers!
-
-## Stopping the Application
-To stop the application, you can either:
-1. Press `Ctrl + C` in the terminal where Docker is running.
-2. Run `docker compose down` in the `docker` directory to completely shut down and remove the containers.
-
-## Troubleshooting
-If you run into port conflicts (e.g., you already have MongoDB running locally), the `docker-compose.yml` file is configured to map to alternate ports to avoid collisions on your host machine.
+See [Code of Conduct](CODE_OF_CONDUCT.md), [security policy](SECURITY.md), [architecture](docs/ARCHITECTURE.md), and [roadmap](docs/ROADMAP.md). Contributions are under the repository's [MIT license](LICENSE).

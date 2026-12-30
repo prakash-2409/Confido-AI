@@ -90,6 +90,8 @@ async def analyze_resume(request: ResumeRequest):
                 logger.warning(f"LLM claims extraction failed: {e}")
         
         return {"claims": claims}
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

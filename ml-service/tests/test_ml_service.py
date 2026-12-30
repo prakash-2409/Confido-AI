@@ -75,15 +75,15 @@ class TestATSAnalyzer:
         })
         assert response.status_code == 200
         data = response.json()
-        assert "score" in data
-        assert "matched_keywords" in data
+        assert "claims" in data
+        assert isinstance(data["claims"], list)
 
     def test_analyze_endpoint_missing_fields(self):
         response = client.post("/analyze", json={
             "resume_text": "",
             "job_description": ""
         })
-        assert response.status_code in [400, 500]
+        assert response.status_code == 400
 
 
 # ============================================================
@@ -159,7 +159,7 @@ class TestInterviewEvaluator:
             "category": "",
             "answer_text": ""
         })
-        assert response.status_code in [400, 500]
+        assert response.status_code == 400
 
 
 # ============================================================

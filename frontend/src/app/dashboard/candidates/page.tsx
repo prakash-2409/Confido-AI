@@ -112,10 +112,16 @@ export default function CandidatesPage() {
 
       {filtered.length === 0 ? (
         <Card className="border-border">
+          {searchQuery && (
+            <p role="status" className="sr-only">
+              No candidates found matching your search.
+            </p>
+          )}
           <EmptyState
             icon={Users}
             title="No candidates found"
             description={searchQuery ? `No candidates match "${searchQuery}".` : "Your recruiter pipeline is currently empty."}
+            announce={!searchQuery}
             action={searchQuery ? {
               label: "Clear Search",
               onClick: () => setSearchQuery('')
